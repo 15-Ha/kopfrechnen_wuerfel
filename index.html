@@ -115,6 +115,16 @@ summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44px}
 .bcopy{flex:1 1 0;min-width:0;min-height:0;container-type:size;display:flex;flex-direction:column;
   background:linear-gradient(180deg,#1a2347,#111830);border:2px solid var(--line);border-radius:22px;overflow:hidden}
 .bcopy.flip{transform:rotate(180deg)}
+.dualwrap{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;gap:8px}
+.dualwrap .bcopy:not(.expanded) .bhead{flex-basis:26px;font-size:11px;padding:0 10px}
+.dualwrap .bcopy:not(.expanded) .bstat{flex-basis:28px;font-size:11px;padding:0 8px}
+.dualwrap .bcopy:not(.expanded) .btask{font-size:min(calc(100cqw / var(--len,6)),20cqh)}
+.dualwrap .bcopy:not(.expanded) .bans{font-size:min(10cqh,8cqw)}
+.dualwrap .bcopy:not(.expanded) .kp{width:min(66cqw,86cqh);gap:.8cqh .8cqw}
+.dualwrap .bcopy:not(.expanded) .kk{height:min(8.5cqh,9cqw);font-size:min(4.6cqh,4cqw)}
+.dualwrap .bcopy:not(.expanded) .bb{gap:.8cqh}
+.dualwrap .bcopy.collapsed{flex:0 0 0;min-height:0;padding:0;margin:0;overflow:hidden;opacity:0;pointer-events:none}
+.dualwrap .bcopy.expanded{flex:1 1 100%}
 .bcopy{transition:transform .35s}
 .bhead{flex:0 0 40px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;font-weight:900;color:var(--muted);font-size:15px;background:#0c1229}
 .bhead .rt.warn{color:#ff5d73;animation:pulse2 .5s infinite alternate}
@@ -129,6 +139,8 @@ summary{cursor:pointer;font-weight:700;padding:8px 0;min-height:44px}
 .cb.ok{background:#16a34a}.cb.no{background:#dc2626}
 .cb.go{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#0b0f1f}
 .cb.warn{background:var(--bad);color:#0b0f1f}
+.fsbtn{position:fixed;top:10px;right:10px;z-index:80;width:48px;height:48px;border-radius:14px;border:0;background:#232d5aa0;color:#fff;font-size:22px;padding:0;box-shadow:0 3px 0 #0a1026}
+.fsbtn:active{transform:translateY(2px);box-shadow:none}
 
 .msg{text-align:center;display:flex;flex-direction:column;gap:8px}
 .mbig{font-size:min(16cqh,10cqw);font-weight:900;line-height:1.05}
@@ -498,7 +510,7 @@ function secRules(){
     h('div',{class:'row2',style:'margin-top:12px'},h('span',{class:'lbl'},'Falsche Antwort: Punktabzug'),
       seg([{v:0,l:'kein Abzug'},{v:1,l:'−1 Punkt'}],penMinus(cfg.penalty)?1:0,v=>{cfg.penalty=penMake(penLock(cfg.penalty),!!v);saveCfg();rerender()})),
     h('div',{class:'row2',style:'margin-top:12px'},h('span',{class:'lbl'},'Zeit zum Antworten nach STOP'),
-      seg([{v:0,l:'ohne Limit'},{v:5,l:'5 s'},{v:10,l:'10 s'},{v:12,l:'12 s'},{v:15,l:'15 s'},{v:20,l:'20 s'},{v:22,l:'22 s'},{v:30,l:'30 s'}],inTime(),v=>{cfg.inputTime=v;saveCfg();rerender()})),
+      seg([{v:0,l:'ohne Limit'},{v:5,l:'5 s'},{v:8,l:'8 s'},{v:10,l:'10 s'},{v:12,l:'12 s'},{v:15,l:'15 s'},{v:20,l:'20 s'},{v:22,l:'22 s'},{v:30,l:'30 s'}],inTime(),v=>{cfg.inputTime=v;saveCfg();rerender()})),
     h('label',{class:'tog'},h('input',{type:'checkbox',checked:cfg.turnToStopper!==false,onchange:e=>{cfg.turnToStopper=e.target.checked;saveCfg()}}),'Beim Eintippen/Antippen dreht sich das Brett zur Person, die STOP gerufen hat (wenn sie gegenüber sitzt)'),
     h('label',{class:'tog'},h('input',{type:'checkbox',checked:cfg.flipBoard,onchange:e=>{cfg.flipBoard=e.target.checked;saveCfg()}}),'Spielbrett dreht sich jede 2. Runde um 180° (sonst das iPad von Hand drehen)'),
     h('label',{class:'tog'},h('input',{type:'checkbox',checked:cfg.sound,onchange:e=>{cfg.sound=e.target.checked;saveCfg()}}),'Töne'));
@@ -574,8 +586,14 @@ function buildGame(){
   b.again=cb('go','↻','Nochmals spielen',startGame);
   b.menu=cb('menu','⌂','Menü',onMenu);
   G.b=b;
-  G.cp=[h('div',{class:'bcopy'})];
-  gm.append(h('div',{class:'prow top'},top),h('div',{class:'mid'},G.cp[0],h('div',{class:'ctrl'},b.start,b.again,b.show,b.ok,b.no,b.menu)),h('div',{class:'prow'},bot));
+  const ctrl=h('div',{class:'ctrl'},b.start,b.again,b.show,b.ok,b.no,b.menu);
+  if(G.g.dual){
+    G.cp=[h('div',{class:'bcopy flip'}),h('div',{class:'bcopy'})];           // [0]=oben (gedreht), [1]=unten (normal) - beide dauerhaft sichtbar
+    gm.append(h('div',{class:'prow top'},top),h('div',{class:'mid'},h('div',{class:'dualwrap'},G.cp[0],G.cp[1]),ctrl),h('div',{class:'prow'},bot));
+  }else{
+    G.cp=[h('div',{class:'bcopy'})];
+    gm.append(h('div',{class:'prow top'},top),h('div',{class:'mid'},G.cp[0],ctrl),h('div',{class:'prow'},bot));
+  }
 }
 function onMenu(){
   if(G.state==='over'||G.menuArm){leaveGame();return}
@@ -627,7 +645,7 @@ function rankView(){
   }));
 }
 function lockLine(){const l=G.players.filter(p=>p.lockNext).map(p=>p.name);return l.length?`  ·  🔒 ${l.join(', ')} pausiert nächste Runde`:''}
-function copyContent(){
+function copyContent(side){
   const s=G.state;
   const head=h('div',{class:'bhead'},
     h('span',{},G.round?`Runde ${G.round}${G.mode==='rounds'?' / '+G.rounds:''}`:'Bereit'),
@@ -639,7 +657,10 @@ function copyContent(){
   else if(s==='over'){main=rankView();stat=G.result}
   else{
     let ctx=null,selRes=null;
-    if(G.g.typed&&s==='judging')ctx={typed:G.g.typed,entry:G.entry,key:typedKey,neg:!!G.s.neg||!!(G.g.negEntry&&G.g.negEntry(G.s)),toks:G.toks,ops:opsOf(G.s).map(o=>o==='×'?'·':o==='÷'?':':o)};
+    if(G.g.typed&&s==='judging'){
+      const stopperTop=G.stopper.i>=Math.ceil(G.players.length/2);
+      ctx={typed:G.g.typed,entry:G.entry,key:typedKey,neg:!!G.s.neg||!!(G.g.negEntry&&G.g.negEntry(G.s)),toks:G.toks,ops:opsOf(G.s).map(o=>o==='×'?'·':o==='÷'?':':o),passive:side!==undefined&&(side==='top')!==stopperTop};
+    }
     if(G.g.checkSelection&&s==='judging'){
       selRes=G.sel.size?G.g.checkSelection(G.rd,[...G.sel]):null;
       ctx={active:true,sel:G.sel,verdict:selRes?(selRes.ok?'ok':'bad'):null,toggle:toggleCell};
@@ -707,7 +728,22 @@ function boardFlipped(){
   if(G.turn&&G.state==='judging'&&G.stopper&&(G.g.typed||G.g.checkSelection))f=G.stopper.i>=Math.ceil(G.players.length/2);
   return f;
 }
-function renderBoards(){G.cp.forEach(el=>{el.className='bcopy'+(boardFlipped()?' flip':'');el.replaceChildren(...copyContent())})}
+function renderBoards(){
+  if(G.g.dual){
+    const sides=['top','bottom'];
+    // Während der Zifferneingabe (STOP getippt, Eingabe-Spiel): nur die Seite der STOP-Person gross zeigen, Gegenseite ausblenden
+    const typing=!!(G.g.typed&&G.state==='judging'&&G.stopper);
+    const activeSide=typing?(G.stopper.i>=Math.ceil(G.players.length/2)?'top':'bottom'):null;
+    G.cp.forEach((el,i)=>{
+      const side=sides[i];
+      const cls='bcopy'+(i===0?' flip':'')+(typing?(side===activeSide?' expanded':' collapsed'):'');
+      el.className=cls;
+      el.replaceChildren(...copyContent(side));
+    });
+  }else{
+    G.cp.forEach(el=>{el.className='bcopy'+(boardFlipped()?' flip':'');el.replaceChildren(...copyContent())});
+  }
+}
 function answerTimer(){return G.state==='judging'&&G.inLimit&&!G.revealed}
 function rtText(){return answerTimer()?`⏳ ${Math.max(0,Math.ceil(G.inLeft/1000))} s`:G.limit?timeStr(Math.max(0,G.limit-G.elapsed)):timeStr(G.elapsed)}
 function tickTime(){document.querySelectorAll('.rt').forEach(el=>{el.textContent=rtText();el.classList.toggle('warn',answerTimer()&&G.inLeft<=3000)})}
@@ -907,6 +943,21 @@ async function lvBoot(){
   if(lvMode==='studentReview')return lvReviewView();
   renderSetup();   // preview, settings, unbekannt: spielbar, ohne Speicherung in LearningView
 }
+function toggleFullscreen(){
+  try{
+    if(document.fullscreenElement)document.exitFullscreen();
+    else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
+  }catch(e){}
+}
+function initFullscreenButton(){
+  try{
+    if(!document.documentElement.requestFullscreen||document.fullscreenEnabled===false)return;
+    const btn=h('button',{type:'button',class:'fsbtn','aria-label':'Vollbildmodus','title':'Vollbildmodus',onclick:toggleFullscreen},'⛶');
+    document.body.append(btn);
+    document.addEventListener('fullscreenchange',()=>{btn.textContent=document.fullscreenElement?'🗗':'⛶'});
+  }catch(e){}
+}
+initFullscreenButton();
 addEventListener('error',e=>{if(!lvBooted||!$('#setupBody').children.length){try{$('#setup').style.display='block';$('#setupBody').replaceChildren(h('p',{class:'sub'},'Die App konnte nicht gestartet werden: '+((e&&e.message)||'Unbekannter Fehler')))}catch(x){}}});
 setTimeout(()=>{if(!lvBooted){try{lvBooted=true;renderSetup()}catch(x){}}},15000);
 
